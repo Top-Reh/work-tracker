@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Plus, ChevronRight, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -32,16 +32,50 @@ export function WorkRecordModal({
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const dialogRef = useRef(null);
+  const returnFocusRef = useRef(null);
 
   // Decide the starting view only when the modal opens for a (possibly new) date ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â
   // deliberately NOT reactive to `entries` itself, so a successful save doesn't
   // yank the view around once Firestore's real-time update comes back.
   useEffect(() => {
     if (!open) return;
+    returnFocusRef.current = document.activeElement;
+    const dialog = dialogRef.current;
+    const focusTarget = dialog?.querySelector('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    (focusTarget || dialog)?.focus();
+
+    function keepFocusInside(event) {
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog) return;
+      const focusable = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener('keydown', keepFocusInside);
     setMode(entries.length > 0 ? 'list' : 'form');
     setActiveEntryId(null);
     resetFormToDefaults();
     setErrors({});
+    return () => {
+      document.removeEventListener('keydown', keepFocusInside);
+      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, dateKey]);
 
@@ -145,8 +179,11 @@ export function WorkRecordModal({
       <div
         className="w-full sm:max-w-md bg-[var(--paper-raised)] rounded-t-3xl sm:rounded-3xl px-4 sm:px-5 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby="work-record-dialog-title"
+        tabIndex={-1}
       >
         {mode === 'list' ? (
           <>
@@ -155,7 +192,7 @@ export function WorkRecordModal({
                 <p className="text-[13px] text-[var(--ink-faint)] font-medium">
                   {entries.length} time{entries.length === 1 ? '' : 's'} logged
                 </p>
-                <h2 className="text-[17px] sm:text-[18px] font-semibold text-[var(--ink)]">{dateLabel}</h2>
+                <h2 id="work-record-dialog-title" className="text-[17px] sm:text-[18px] font-semibold text-[var(--ink)]">{dateLabel}</h2>
               </div>
               <button onClick={onClose} aria-label={t("Close")} className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[var(--border-soft)]">
                 <X size={18} className="text-[var(--ink-soft)]" />
@@ -205,7 +242,7 @@ export function WorkRecordModal({
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-[13px] text-[var(--ink-faint)] font-medium">{activeEntryId ? t('Edit Time') : t('Add Time')}</p>
-                <h2 className="text-[17px] sm:text-[18px] font-semibold text-[var(--ink)]">{dateLabel}</h2>
+                <h2 id="work-record-dialog-title" className="text-[17px] sm:text-[18px] font-semibold text-[var(--ink)]">{dateLabel}</h2>
               </div>
               <button onClick={onClose} aria-label={t("Close")} className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[var(--border-soft)]">
                 <X size={18} className="text-[var(--ink-soft)]" />
@@ -221,6 +258,7 @@ export function WorkRecordModal({
               <p className="text-[13px] font-medium text-[var(--ink-soft)] mt-2 text-center">
                 {t("Auto-calculated:")} <span className="font-semibold text-[var(--ink)] tabular">{formatHoursMinutes(numHours + numMinutes / 60)}</span>
               </p>
+              <p className="text-[12px] text-[var(--ink-faint)] mt-1 text-center">{t('An end time earlier than the start time is treated as the next day. The shift stays on this date.')}</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">

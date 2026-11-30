@@ -11,7 +11,6 @@ import { CompleteProfile } from '@/pages/CompleteProfile/CompleteProfile';
 import { Dashboard } from '@/pages/Dashboard/Dashboard';
 import { Statistics } from '@/pages/Statistics/Statistics';
 import { Settings } from '@/pages/Settings/Settings';
-import { ExchangeRates } from '@/pages/ExchangeRates/ExchangeRates';
 
 export default function App() {
   return (
@@ -48,14 +47,7 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="/rates"
-                element={
-                  <ProtectedRoute>
-                    <ExchangeRates />
-                  </ProtectedRoute>
-                }
-              />
+              <Route path="/rates" element={<Navigate to="/" replace />} />
               <Route
                 path="/settings"
                 element={

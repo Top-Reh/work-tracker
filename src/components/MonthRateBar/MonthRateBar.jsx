@@ -74,7 +74,7 @@ export function MonthRateBar({ monthLabel, hourlyRate, taxRate, recordCount, sav
           Cancel
         </Button>
         <Button variant="primary" fullWidth onClick={handleReview} disabled={saving}>
-          {saving ? t('Applying…') : t('Apply')}
+          {saving ? t('Applying...') : t('Apply')}
         </Button>
       </div>
 

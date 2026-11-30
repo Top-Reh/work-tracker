@@ -49,7 +49,7 @@ export function PasswordSetup() {
         <Input label={t("New Password")} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         <Input label={t("Confirm Password")} type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         <Button fullWidth onClick={handleSubmit} disabled={saving}>
-          {saving ? 'Savingâ€¦' : t('Set password')}
+          {saving ? t('Saving...') : t('Set password')}
         </Button>
       </div>
     </Card>

@@ -62,6 +62,7 @@ export function Settings() {
           ))}
         </select>
         <p className="text-[12px] text-[var(--ink-faint)] mt-2">{t('Currency changes formatting only; amounts are not converted.')}</p>
+        <p className="text-[12px] text-[var(--ink-faint)] mt-1">{t('Changing currency changes the displayed currency for past and future entries. It does not exchange or recalculate their numeric amounts.')}</p>
       </Card>
 
       <Card className="p-5">
@@ -96,8 +97,13 @@ export function Settings() {
       </Card>
 
       <Button fullWidth onClick={handleSaveProfile} disabled={saving}>
-        {saving ? t('Savingâ€¦') : t('Save Settings')}
+        {saving ? t('Saving...') : t('Save Settings')}
       </Button>
+
+      <Card className="p-5">
+        <h2 className="text-[14px] font-semibold text-[var(--ink)] mb-2">{t('Privacy')}</h2>
+        <p className="text-[12px] leading-relaxed text-[var(--ink-soft)]">{t('Your account uses Firebase Authentication. Your profile, work times, notes, rates, and salary totals are stored in Cloud Firestore under your account. The app reads and writes this data to provide your tracker.')}</p>
+      </Card>
     </div>
   );
 }

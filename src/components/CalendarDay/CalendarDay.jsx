@@ -1,9 +1,13 @@
 import { formatHoursMinutes } from '@/utils/salaryCalculations';
 import { useCurrency } from '@/context/CurrencyContext';
+import { fromDateKey } from '@/utils/dateUtils';
 
 export function CalendarDay({ cell, record, isSelected, onClick }) {
   const { formatCurrency } = useCurrency();
   const { isCurrentMonth, isToday, weekday, day } = cell;
+  const fullDate = fromDateKey(cell.dateKey).toLocaleDateString(undefined, {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  });
   const isSunday = weekday === 0;
   const isSaturday = weekday === 6;
 
@@ -15,6 +19,7 @@ export function CalendarDay({ cell, record, isSelected, onClick }) {
   return (
     <button
       onClick={onClick}
+      aria-label={`${fullDate}${record ? `, ${formatHoursMinutes(record.totalHours)} logged, net salary ${formatCurrency(record.netSalary)}` : ', no work recorded'}${isToday ? ', today' : ''}`}
       className={`relative flex flex-col items-center justify-start pt-1.5 pb-1 rounded-xl min-h-[64px] sm:min-h-[76px]
         transition-colors duration-150 border
         ${isSelected ? 'bg-[var(--selected-soft)] border-[var(--selected)]' : 'border-transparent hover:bg-[var(--border-soft)]'}
