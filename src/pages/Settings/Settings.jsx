@@ -10,6 +10,7 @@ import { updateProfileSettings } from '@/services/userProfile';
 import { useToast } from '@/context/ToastContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency, CURRENCIES } from '@/context/CurrencyContext';
+import { disableWorkReminder, enableWorkReminder, loadWorkReminder } from '@/services/workReminders';
 
 export function Settings() {
   const { user, profile } = useAuth();
@@ -22,6 +23,10 @@ export function Settings() {
   const [hourlyRate, setHourlyRate] = useState('');
   const [taxRate, setTaxRate] = useState('');
   const [saving, setSaving] = useState(false);
+  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState('20:00');
+  const [reminderLoading, setReminderLoading] = useState(true);
+  const [savingReminder, setSavingReminder] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
@@ -30,6 +35,50 @@ export function Settings() {
     setHourlyRate(String(profile.hourlyRate ?? 0));
     setTaxRate(String(profile.taxRate ?? 0));
   }, [profile]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    loadWorkReminder(user.uid)
+      .then((reminder) => {
+        if (!active) return;
+        setReminderEnabled(Boolean(reminder.enabled));
+        setReminderTime(reminder.time || '20:00');
+      })
+      .catch(() => showToast('Could not load reminder settings.', 'error'))
+      .finally(() => {
+        if (active) setReminderLoading(false);
+      });
+    return () => { active = false; };
+  }, [user, showToast]);
+
+  async function handleSaveReminder() {
+    if (!user) return;
+    setSavingReminder(true);
+    try {
+      await enableWorkReminder(user.uid, reminderTime);
+      setReminderEnabled(true);
+      showToast(t('Daily reminder saved.'), 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('Could not enable reminders.'), 'error');
+    } finally {
+      setSavingReminder(false);
+    }
+  }
+
+  async function handleDisableReminder() {
+    if (!user) return;
+    setSavingReminder(true);
+    try {
+      await disableWorkReminder(user.uid);
+      setReminderEnabled(false);
+      showToast(t('Daily reminder turned off.'), 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('Could not update reminder.'), 'error');
+    } finally {
+      setSavingReminder(false);
+    }
+  }
 
   async function handleSaveProfile() {
     if (!user) return;
@@ -63,6 +112,24 @@ export function Settings() {
         </select>
         <p className="text-[12px] text-[var(--ink-faint)] mt-2">{t('Currency changes formatting only; amounts are not converted.')}</p>
         <p className="text-[12px] text-[var(--ink-faint)] mt-1">{t('Changing currency changes the displayed currency for past and future entries. It does not exchange or recalculate their numeric amounts.')}</p>
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="text-[14px] font-semibold text-[var(--ink)] mb-2">{t('Daily work reminder')}</h2>
+        <p className="text-[12px] leading-relaxed text-[var(--ink-soft)] mb-4">{t("Get a phone notification if you haven't added today's work time. The reminder uses your device's time zone and skips days that already have a work record.")}</p>
+        <label className="block text-[13px] font-medium text-[var(--ink-soft)] mb-1" htmlFor="reminder-time">{t('Reminder time')}</label>
+        <Input id="reminder-time" type="time" step={300} value={reminderTime} onChange={(event) => setReminderTime(event.target.value)} disabled={reminderLoading || savingReminder} />
+        <p className="text-[12px] text-[var(--ink-faint)] mt-2 mb-4">{t('Your browser must allow notifications. On iPhone or iPad, add this site to your Home Screen first.')}</p>
+        <div className="flex gap-2">
+          <Button fullWidth onClick={handleSaveReminder} disabled={reminderLoading || savingReminder}>
+            {savingReminder ? t('Saving...') : reminderEnabled ? t('Save reminder time') : t('Enable daily reminder')}
+          </Button>
+          {reminderEnabled && (
+            <Button variant="secondary" onClick={handleDisableReminder} disabled={savingReminder}>
+              {t('Turn off')}
+            </Button>
+          )}
+        </div>
       </Card>
 
       <Card className="p-5">

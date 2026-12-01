@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { translations } from '@/i18n/translations';
+import { reminderTranslations } from '@/i18n/reminderTranslations';
 
 const LanguageContext = createContext(null);
 
@@ -16,7 +17,7 @@ export function LanguageProvider({ children }) {
   const value = useMemo(() => ({
     language,
     setLanguage,
-    t: (text) => language === 'my' ? (translations[text] || text) : text,
+    t: (text) => language === 'my' ? (reminderTranslations[text] || translations[text] || text) : text,
   }), [language]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

@@ -2,6 +2,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { translations } from '../src/i18n/translations.js';
+import { reminderTranslations } from '../src/i18n/reminderTranslations.js';
+const allTranslations = { ...translations, ...reminderTranslations };
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)), 'src');
 const sourceFiles = [];
@@ -19,11 +21,11 @@ const missing = new Set();
 for (const path of sourceFiles) {
   const source = await readFile(path, 'utf8');
   for (const match of source.matchAll(/\bt\(\s*(['"])(.*?)\1\s*\)/gs)) {
-    if (!Object.hasOwn(translations, match[2])) missing.add(match[2]);
+    if (!Object.hasOwn(allTranslations, match[2])) missing.add(match[2]);
   }
 }
 
-const suspicious = Object.entries(translations)
+const suspicious = Object.entries(allTranslations)
   .filter(([, value]) => /(?:Ã.|Â.|â€|á€|�|\?{3,})/u.test(value))
   .map(([key]) => key);
 

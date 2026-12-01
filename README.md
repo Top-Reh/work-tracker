@@ -79,9 +79,23 @@ VITE_FIREBASE_PROJECT_ID=your-project-id
 VITE_FIREBASE_STORAGE_BUCKET=your-project.appspot.com
 VITE_FIREBASE_MESSAGING_SENDER_ID=1234567890
 VITE_FIREBASE_APP_ID=1:1234567890:web:abcdef
+VITE_FIREBASE_VAPID_KEY=your-web-push-certificate-key
 ```
 
 `.env` is gitignored — never commit real Firebase keys.
+
+## Daily Phone Reminders
+
+Daily reminders use Firebase Cloud Messaging web push and a scheduled Cloud Function.
+
+1. In Firebase Console, open **Project settings → Cloud Messaging → Web Push certificates** and generate a key pair. Put the **key pair's public key** in `VITE_FIREBASE_VAPID_KEY`, then rebuild and deploy the website.
+2. In Google Cloud Console, verify that the **FCM Registration API** is enabled for this project (new Firebase projects usually have it enabled).
+3. Make sure the project has the **Blaze** billing plan enabled. Cloud Scheduler, which runs the reminder function every five minutes, requires billing to be enabled.
+4. Deploy the Firestore rules and scheduled function with `firebase deploy --only firestore:rules,functions`.
+5. In the app's Settings, choose a reminder time and enable **Daily work reminder**. Allow browser notifications when prompted. Times are evaluated in the device's current time zone, in five-minute increments, and reminders are skipped when a work record already exists for that date.
+6. On iPhone or iPad, add the site to the Home Screen and open the installed app before enabling reminders. iOS web push requires an installed web app on supported iOS versions.
+
+The notification opens the tracker. Turning the reminder off stops scheduled sends; the browser permission can also be revoked in device settings.
 
 ## 4. Firestore Security Rules
 
