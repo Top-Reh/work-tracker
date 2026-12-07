@@ -17,7 +17,7 @@ npm run deploy              # publish dist/ to GitHub Pages via gh-pages (build 
 firebase deploy --only firestore,functions   # rules + indexes + reminder functions
 ```
 
-Validate changes with `npm test`, `npm run lint`, `npm run check:translations`, and `npm run build`. The only lint warnings are 5 existing `only-export-components` warnings in `src/context/`.
+Validate changes with `npm test`, `npm run lint`, `npm run check:translations`, and `npm run build`. The only lint warnings are 6 existing `only-export-components` warnings in `src/context/` (each context file exports its hook).
 
 The app needs a `.env` with the `VITE_FIREBASE_*` keys listed in `.env.example` (including `VITE_FIREBASE_VAPID_KEY` for push). `src/services/firebase.js` only logs a console warning when keys are missing.
 
@@ -37,7 +37,7 @@ A client-only React 19 + Vite SPA with a Firebase backend (Auth + Firestore), pl
 
 The README's "Data Model" section has the full field list.
 
-- `users/{uid}`: profile, default `hourlyRate`/`taxRate`, `currency`.
+- `users/{uid}`: profile, default `hourlyRate`/`taxRate`, `currency`, optional `monthlyGoal` (net pay; 0 = none).
 - `users/{uid}/workRecords/{YYYY-MM-DD}`: **one document per day**, keyed by date. It holds an `entries` array (each entry has its own hours, minutes, rates and gross/tax/net, plus optional start/end time) and day-level totals summed from the entries. `saveDayEntries` and `recalculateRecordsWithNewRates` in `services/workRecords.js` are the app's write paths. Pass `{ isNew: true }` to `saveDayEntries` only when the day has no record yet, so `createdAt` is set once.
 - `users/{uid}/monthSettings/{YYYY-MM}`: an optional per-month rate override. Changing it batch-recalculates that month's entries, after the user confirms.
 - `users/{uid}/reminderSettings/daily` and `users/{uid}/pushTokens/{fid}`: reminder settings and one installation ID per device.
@@ -48,6 +48,12 @@ Each entry stores the rates that were active when it was saved, so changing the 
 **Firestore rules (`firestore.rules`)** validate field types and ranges server-side, and `reminderSettings` enforces an exact key whitelist (`hasOnly`). When you add or rename a field on these documents, update the rules too, or writes will fail with `permission-denied`.
 
 **Dates:** dates are always local `YYYY-MM-DD` strings (`src/utils/dateUtils.js`). Never use `toISOString()` for a date key, because it can shift the day across time zones.
+
+### Theme and home screen
+
+All colors are CSS variables in `src/index.css`, with dark values under `html[data-theme='dark']`. Use `var(--…)` in classes, never a raw hex, or dark mode breaks. White text sits only on `--accent`, `--work` and `--danger`. `ThemeContext` stores System/Light/Dark in localStorage, and an inline script in `index.html` applies it before React loads. The calendar heat map uses `--heat-1..4` with matching `--heat-fg-*` text colors.
+
+The streak, "Same as last" and heat levels come from `src/utils/streak.js` (tested in `tests/streak.test.js`), fed by `useRecentRecords` (the newest 60 day-records). Adding time from the form or the Today card ends on the `Celebration` view, not a toast; edits and deletes still use toasts.
 
 ### i18n
 

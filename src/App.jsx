@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { LanguageProvider } from '@/context/LanguageContext';
+import { ThemeProvider } from '@/context/ThemeContext';
 import { CurrencyProvider } from '@/context/CurrencyContext';
 import { EmailLinkGate } from '@/components/EmailLinkGate/EmailLinkGate';
 import { ProtectedRoute, OnboardingRoute } from '@/components/ProtectedRoute';
@@ -14,6 +15,7 @@ import { Settings } from '@/pages/Settings/Settings';
 
 export default function App() {
   return (
+    <ThemeProvider>
     <LanguageProvider>
       <ToastProvider>
       <EmailLinkGate>
@@ -64,6 +66,7 @@ export default function App() {
       </EmailLinkGate>
       </ToastProvider>
     </LanguageProvider>
+    </ThemeProvider>
   );
 }
 

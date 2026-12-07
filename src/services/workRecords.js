@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase';
 import { calculateRecord, calculateMonthlySummary } from '@/utils/salaryCalculations';
 
@@ -55,6 +55,16 @@ export function subscribeToYearRecords(uid, year, onChange, onError) {
         .sort((a, b) => a.date.localeCompare(b.date));
       onChange(records);
     },
+    (error) => onError(friendlyFirestoreError(error))
+  );
+}
+
+/** The newest `count` day-records, newest first: feeds the streak and "Same as last". */
+export function subscribeToRecentRecords(uid, count, onChange, onError) {
+  const q = query(recordsCollection(uid), orderBy('date', 'desc'), limit(count));
+  return onSnapshot(
+    q,
+    (snapshot) => onChange(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))),
     (error) => onError(friendlyFirestoreError(error))
   );
 }

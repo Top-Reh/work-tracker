@@ -44,7 +44,7 @@ export function Sidebar() {
 
       <div className="mt-auto pt-4 border-t border-[var(--border)]">
         <div className="px-3 mb-3">
-          <p className="text-[13px] font-medium text-[var(--ink)] truncate">{profile?.name ?? 'Loadingâ€¦'}</p>
+          <p className="text-[13px] font-medium text-[var(--ink)] truncate">{profile?.name ?? 'Loading…'}</p>
           <p className="text-[12px] text-[var(--ink-faint)] truncate">{user?.email}</p>
         </div>
         <button

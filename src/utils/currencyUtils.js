@@ -28,3 +28,10 @@ export function parseCurrencyInput(value) {
   const parsed = Number(cleaned);
   return Number.isFinite(parsed) ? parsed : 0;
 }
+
+/** Short form for small tiles, e.g. "₩19.1M". Always en-US so units are K/M/B in every currency. */
+export function formatCompactCurrency(amount, currency = 'KRW') {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1,
+  }).format(amount);
+}

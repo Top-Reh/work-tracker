@@ -1,32 +1,94 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');
 @import "tailwindcss";
 
 :root {
-  --paper: #faf9f6;
+  /* Surfaces & text */
+  --paper: #f4f6fb;
   --paper-raised: #ffffff;
-  --ink: #1c1e1b;
-  --ink-soft: #6b6b63;
-  --ink-faint: #a7a69c;
-  --border: #e4e2da;
-  --border-soft: #edece5;
+  --ink: #0f172a;
+  --ink-soft: #5b6478;
+  --ink-faint: #6b7385;
+  --border: #e3e8f0;
+  --border-soft: #eef1f6;
 
-  --work: #2f6b4f;
-  --work-soft: #e6f0ea;
-  --work-strong: #1f4d38;
+  /* Brand blue (from the logo) */
+  --accent: #0a62e0;
+  --accent-strong: #073f91;
+  --accent-soft: #e6effe;
+  --accent-ink: #0a52be;
+  --on-accent: #ffffff;
+  --selected: #0a62e0;
+  --selected-soft: #e6effe;
 
-  --selected: #2f5da8;
-  --selected-soft: #e8eefa;
+  /* Success (earned money, saved) */
+  --work: #1a7a50;
+  --work-soft: #e3f5ec;
+  --work-strong: #1a7048;
 
-  --sunday: #b8483f;
-  --saturday: #4d78ad;
+  /* Streak / "not logged yet" */
+  --warm-bg: #fff0e3;
+  --warm-ink: #a2430a;
 
-  --negative: #b8483f;
+  --sunday: #c2362b;
+  --saturday: #2f5fb0;
+  --negative: #b42318;
+  --danger: #c4321f;
 
-  font-family: 'Pretendard', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Calendar heat map: more hours = darker */
+  --heat-1: #cfe0fd;
+  --heat-2: #97bdfa;
+  --heat-3: #4b8cf2;
+  --heat-4: #0a62e0;
+  --heat-fg-1: #0f172a;
+  --heat-fg-2: #0f172a;
+  --heat-fg-3: #ffffff;
+  --heat-fg-4: #ffffff;
+
+  color-scheme: light;
+  font-family: 'Plus Jakarta Sans', 'Pretendard', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   color: var(--ink);
   background: var(--paper);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+html[data-theme='dark'] {
+  --paper: #0b1220;
+  --paper-raised: #131b2d;
+  --ink: #e8edf7;
+  --ink-soft: #a3aec4;
+  --ink-faint: #8c97ae;
+  --border: #25304a;
+  --border-soft: #1a2336;
+
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #1c2b4d;
+  --accent-ink: #9cc0ff;
+  --selected: #5b9bff;
+  --selected-soft: #1c2b4d;
+
+  --work-soft: #12301f;
+  --work-strong: #5fd69a;
+
+  --warm-bg: #3a2413;
+  --warm-ink: #ffb676;
+
+  --sunday: #ff8a80;
+  --saturday: #8ab4ff;
+  --negative: #ff7a6e;
+
+  --heat-1: #1e3769;
+  --heat-2: #2a54a6;
+  --heat-3: #3d78e6;
+  --heat-4: #7fb0ff;
+  --heat-fg-1: #e8edf7;
+  --heat-fg-2: #ffffff;
+  --heat-fg-3: #ffffff;
+  --heat-fg-4: #0b1220;
+
+  color-scheme: dark;
 }
 
 * {
@@ -71,6 +133,24 @@ html[data-language='my'] [class*='text-[16px]'] { font-size: 15px !important; }
 html[data-language='my'] [class*='text-[17px]'] { font-size: 16px !important; }
 html[data-language='my'] [class*='text-[18px]'] { font-size: 17px !important; }
 html[data-language='my'] [class*='text-[20px]'] { font-size: 18px !important; }
+
+/* Bottom sheet slides up on phones; celebration pops in. */
+@keyframes sheet-up {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes confetti {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(240deg); opacity: 0; }
+}
+.animate-sheet { animation: sheet-up 220ms ease-out; }
+.animate-pop { animation: pop-in 420ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.confetti-piece { animation: confetti 1100ms ease-out forwards; }
 
 @media (prefers-reduced-motion: reduce) {
   * {

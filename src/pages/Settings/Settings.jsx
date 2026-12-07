@@ -10,6 +10,7 @@ import { updateProfileSettings } from '@/services/userProfile';
 import { useToast } from '@/context/ToastContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useCurrency, CURRENCIES } from '@/context/CurrencyContext';
+import { useTheme } from '@/context/ThemeContext';
 import { disableWorkReminder, enableWorkReminder, loadWorkReminder } from '@/services/workReminders';
 
 export function Settings() {
@@ -17,11 +18,13 @@ export function Settings() {
   const { showToast } = useToast();
   const { language, setLanguage, t } = useLanguage();
   const { currency, setCurrency, currencySymbol } = useCurrency();
+  const { preference: themePreference, setPreference: setThemePreference } = useTheme();
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [hourlyRate, setHourlyRate] = useState('');
   const [taxRate, setTaxRate] = useState('');
+  const [monthlyGoal, setMonthlyGoal] = useState('');
   const [saving, setSaving] = useState(false);
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState('20:00');
@@ -34,6 +37,7 @@ export function Settings() {
     setPhone(profile.phone ?? '');
     setHourlyRate(String(profile.hourlyRate ?? 0));
     setTaxRate(String(profile.taxRate ?? 0));
+    setMonthlyGoal(profile.monthlyGoal ? String(profile.monthlyGoal) : '');
   }, [profile]);
 
   useEffect(() => {
@@ -87,10 +91,12 @@ export function Settings() {
     if (!name.trim()) return showToast('Name cannot be empty.', 'error');
     if (Number.isNaN(rate) || rate < 0) return showToast('Hourly rate must be 0 or greater.', 'error');
     if (Number.isNaN(tax) || tax < 0 || tax > 100) return showToast('Tax rate must be between 0 and 100.', 'error');
+    const goal = monthlyGoal.trim() === '' ? 0 : Number(monthlyGoal);
+    if (Number.isNaN(goal) || goal < 0) return showToast(t('Monthly goal must be 0 or greater.'), 'error');
 
     setSaving(true);
     try {
-      await updateProfileSettings(user.uid, { name: name.trim(), phone: phone.trim(), hourlyRate: rate, taxRate: tax, currency });
+      await updateProfileSettings(user.uid, { name: name.trim(), phone: phone.trim(), hourlyRate: rate, taxRate: tax, monthlyGoal: goal, currency });
       showToast('Settings saved.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not save settings.', 'error');
@@ -133,6 +139,22 @@ export function Settings() {
       </Card>
 
       <Card className="p-5">
+        <h2 className="text-[14px] font-semibold text-[var(--ink)] mb-3">{t('Appearance')}</h2>
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--border-soft)]" role="group" aria-label={t('Appearance')}>
+          {[['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]].map(([value, label]) => (
+            <button
+              key={value}
+              onClick={() => setThemePreference(value)}
+              aria-pressed={themePreference === value}
+              className={`min-h-[40px] rounded-xl text-[14px] font-bold transition-colors ${themePreference === value ? 'bg-[var(--paper-raised)] text-[var(--ink)] shadow-sm' : 'text-[var(--ink-soft)]'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-5">
         <h2 className="text-[14px] font-semibold text-[var(--ink)] mb-3">{t("Language")}</h2>
         <select aria-label={t("Language")} value={language} onChange={(e) => setLanguage(e.target.value)} className="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--paper-raised)] px-3 text-[15px] text-[var(--ink)]">
           <option value="en">{t("English")}</option>
@@ -160,6 +182,10 @@ export function Settings() {
         <div className="grid grid-cols-2 gap-3">
           <Input label={t("Hourly Rate")} type="number" min={0} suffix={currencySymbol} value={hourlyRate} onChange={(e) => setHourlyRate(e.target.value)} />
           <Input label={t("Tax Rate")} type="number" min={0} max={100} step={0.1} suffix="%" value={taxRate} onChange={(e) => setTaxRate(e.target.value)} />
+        </div>
+        <div className="mt-3">
+          <Input label={t('Monthly goal (net pay)')} type="number" inputMode="numeric" min={0} suffix={currencySymbol} placeholder={t('Optional')} value={monthlyGoal} onChange={(e) => setMonthlyGoal(e.target.value)} />
+          <p className="text-[12px] text-[var(--ink-faint)] mt-1.5">{t('Shown as a progress ring on the home screen. Leave empty for no goal.')}</p>
         </div>
       </Card>
 

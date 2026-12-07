@@ -24,8 +24,8 @@ export function ToastProvider({ children }) {
             key={t.id}
             className={`pointer-events-auto w-full text-center px-4 py-3 rounded-xl text-[14px] font-medium shadow-lg
               animate-in fade-in slide-in-from-bottom-2
-              ${t.variant === 'error' ? 'bg-[var(--negative)] text-white' : ''}
-              ${t.variant === 'success' ? 'bg-[var(--work-strong)] text-white' : ''}
+              ${t.variant === 'error' ? 'bg-[var(--danger)] text-white' : ''}
+              ${t.variant === 'success' ? 'bg-[var(--work)] text-white' : ''}
               ${t.variant === 'info' ? 'bg-[var(--ink)] text-[var(--paper)]' : ''}
             `}
           >

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Plus, ChevronRight, Trash2 } from 'lucide-react';
+import { X, Plus, Minus, ChevronRight, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
+import { Celebration } from '@/components/Celebration/Celebration';
 import { calculateRecord, calculateDurationFromTimes, formatHoursMinutes } from '@/utils/salaryCalculations';
 import { fromDateKey, formatTimeLabel } from '@/utils/dateUtils';
 import { useLanguage } from '@/context/LanguageContext';
@@ -15,6 +16,8 @@ export function WorkRecordModal({
   defaultHourlyRate,
   defaultTaxRate,
   saving,
+  streak,
+  monthTotal,
   onClose,
   onSaveEntry,
   onDeleteEntry,
@@ -22,8 +25,14 @@ export function WorkRecordModal({
   const { t } = useLanguage();
   const { formatCurrency, formatSignedCurrency, currencySymbol } = useCurrency();
   const lastRangeKey = 'work-tracker-last-time-range';
-  const [mode, setMode] = useState('list'); // 'list' | 'form'
+  const lastDurationKey = 'work-tracker-last-duration';
+  const entryModeKey = 'work-tracker-entry-mode';
+  const [mode, setMode] = useState('list'); // 'list' | 'form' | 'done'
   const [activeEntryId, setActiveEntryId] = useState(null);
+  const [entryMode, setEntryMode] = useState('hours'); // 'hours' | 'range'
+  const [durationHours, setDurationHours] = useState(8);
+  const [durationMinutes, setDurationMinutes] = useState(0);
+  const [savedEntry, setSavedEntry] = useState(null);
 
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
@@ -93,6 +102,21 @@ export function WorkRecordModal({
     }
     setStartTime(lastRange.startTime || '');
     setEndTime(lastRange.endTime || '');
+
+    // Start in whichever entry mode the user used last; people who already use
+    // start/end times keep that, everyone else gets the simpler hours mode.
+    let savedMode = null;
+    let lastDuration = { hours: 8, minutes: 0 };
+    try {
+      savedMode = localStorage.getItem(entryModeKey);
+      const parsed = JSON.parse(localStorage.getItem(lastDurationKey) || 'null');
+      if (Number.isFinite(parsed?.hours) && Number.isFinite(parsed?.minutes)) lastDuration = parsed;
+    } catch {
+      // Ignore invalid saved preferences.
+    }
+    setEntryMode(savedMode === 'range' || savedMode === 'hours' ? savedMode : lastRange.startTime ? 'range' : 'hours');
+    setDurationHours(lastDuration.hours);
+    setDurationMinutes(lastDuration.minutes);
     setHourlyRate(String(defaultHourlyRate));
     setTaxRate(String(defaultTaxRate));
     setNote('');
@@ -112,15 +136,30 @@ export function WorkRecordModal({
     setNote(entry.note ?? '');
     setStartTime(entry.startTime || '');
     setEndTime(entry.endTime || '');
+    setEntryMode(entry.startTime && entry.endTime ? 'range' : 'hours');
+    setDurationHours(entry.hours);
+    setDurationMinutes(entry.minutes);
     setErrors({});
     setMode('form');
+  }
+
+  /** Steps the hours-mode duration, kept within 0h–24h. */
+  function stepDuration(deltaMinutes) {
+    const total = Math.min(24 * 60, Math.max(0, durationHours * 60 + durationMinutes + deltaMinutes));
+    setDurationHours(Math.floor(total / 60));
+    setDurationMinutes(total % 60);
+  }
+
+  function pickDuration(hours) {
+    setDurationHours(hours);
+    setDurationMinutes(0);
   }
 
   if (!open) return null;
 
   const rangeDuration = calculateDurationFromTimes(startTime, endTime);
-  const numHours = rangeDuration.hours;
-  const numMinutes = rangeDuration.minutes;
+  const numHours = entryMode === 'range' ? rangeDuration.hours : durationHours;
+  const numMinutes = entryMode === 'range' ? rangeDuration.minutes : durationMinutes;
   const numRate = Number(hourlyRate) || 0;
   const numTax = Number(taxRate) || 0;
   const calc = calculateRecord(numHours, numMinutes, numRate, numTax);
@@ -131,8 +170,12 @@ export function WorkRecordModal({
 
   function validate() {
     const next = {};
-    if (!startTime || !endTime) next.hours = 'Enter both a start and end time.';
-    else if (numHours === 0 && numMinutes === 0) next.hours = 'Start and end time cannot be the same.';
+    if (entryMode === 'range') {
+      if (!startTime || !endTime) next.hours = t('Enter both a start and end time.');
+      else if (numHours === 0 && numMinutes === 0) next.hours = t('Start and end time cannot be the same.');
+    } else if (numHours === 0 && numMinutes === 0) {
+      next.hours = t('Add at least a few minutes.');
+    }
     if (Number.isNaN(numRate) || numRate < 0) next.hourlyRate = 'Hourly rate cannot be negative.';
     if (Number.isNaN(numTax) || numTax < 0 || numTax > 100) next.taxRate = 'Enter a value between 0 and 100.';
     setErrors(next);
@@ -141,22 +184,30 @@ export function WorkRecordModal({
 
   async function handleSave() {
     if (!validate()) return;
-    const ok = await onSaveEntry(activeEntryId, {
+    const isRange = entryMode === 'range';
+    const saved = await onSaveEntry(activeEntryId, {
       hours: numHours,
       minutes: numMinutes,
       hourlyRate: numRate,
       taxRate: numTax,
       note: note.trim(),
-      startTime,
-      endTime,
+      startTime: isRange ? startTime : null,
+      endTime: isRange ? endTime : null,
     });
-    if (ok) {
+    if (saved) {
       try {
-        localStorage.setItem(lastRangeKey, JSON.stringify({ startTime, endTime }));
+        localStorage.setItem(entryModeKey, entryMode);
+        if (isRange) localStorage.setItem(lastRangeKey, JSON.stringify({ startTime, endTime }));
+        else localStorage.setItem(lastDurationKey, JSON.stringify({ hours: numHours, minutes: numMinutes }));
       } catch {
         // The work record is still saved if local preferences are unavailable.
       }
-      setMode('list');
+      if (activeEntryId) {
+        setMode('list');
+      } else {
+        setSavedEntry(saved);
+        setMode('done');
+      }
     }
   }
 
@@ -175,17 +226,27 @@ export function WorkRecordModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50" onClick={onClose}>
       <div
-        className="w-full sm:max-w-md bg-[var(--paper-raised)] rounded-t-3xl sm:rounded-3xl px-4 sm:px-5 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto overscroll-contain"
+        className="animate-sheet w-full sm:max-w-md bg-[var(--paper-raised)] rounded-t-[28px] sm:rounded-[28px] px-4 sm:px-5 pt-3 sm:pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-h-[92dvh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="work-record-dialog-title"
+        aria-labelledby={mode === 'done' ? undefined : 'work-record-dialog-title'}
+        aria-label={mode === 'done' ? t('Nice work today!') : undefined}
         tabIndex={-1}
       >
-        {mode === 'list' ? (
+        <div className="sm:hidden w-10 h-1.5 rounded-full bg-[var(--border)] mx-auto mb-3" aria-hidden="true" />
+        {mode === 'done' && savedEntry ? (
+          <Celebration
+            duration={formatHoursMinutes(savedEntry.totalHours)}
+            earned={formatCurrency(savedEntry.netSalary)}
+            streak={streak}
+            monthTotal={monthTotal}
+            onDone={onClose}
+          />
+        ) : mode === 'list' ? (
           <>
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -249,17 +310,73 @@ export function WorkRecordModal({
               </button>
             </div>
 
-            <div className="mb-3">
-              <h3 className="text-[13px] font-medium text-[var(--ink-soft)] mb-2">{t('Enter hours')}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input label={t("Start Time")} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} error={errors.hours} />
-                <Input label={t("End Time")} type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} error={errors.hours} />
-              </div>
-              <p className="text-[13px] font-medium text-[var(--ink-soft)] mt-2 text-center">
-                {t("Auto-calculated:")} <span className="font-semibold text-[var(--ink)] tabular">{formatHoursMinutes(numHours + numMinutes / 60)}</span>
-              </p>
-              <p className="text-[12px] text-[var(--ink-faint)] mt-1 text-center">{t('An end time earlier than the start time is treated as the next day. The shift stays on this date.')}</p>
+            <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-2xl bg-[var(--border-soft)]" role="group" aria-label={t('How to enter time')}>
+              {[['hours', t('Hours')], ['range', t('Start & end time')]].map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => { setEntryMode(value); setErrors({}); }}
+                  aria-pressed={entryMode === value}
+                  className={`min-h-[40px] rounded-xl text-[14px] font-bold transition-colors ${
+                    entryMode === value ? 'bg-[var(--paper-raised)] text-[var(--ink)] shadow-sm' : 'text-[var(--ink-soft)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
+
+            {entryMode === 'hours' ? (
+              <div className="mb-4">
+                <div className="grid grid-cols-4 gap-2 mb-3">
+                  {[4, 6, 8, 10].map((hours) => {
+                    const active = durationHours === hours && durationMinutes === 0;
+                    return (
+                      <button
+                        key={hours}
+                        onClick={() => pickDuration(hours)}
+                        aria-pressed={active}
+                        className={`min-h-[44px] rounded-2xl text-[15px] font-bold transition-colors ${
+                          active ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                        }`}
+                      >
+                        {hours}h
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {[
+                    { label: t('Hours'), value: String(durationHours), down: -60, up: 60, downLabel: t('One hour less'), upLabel: t('One hour more') },
+                    { label: t('Minutes'), value: String(durationMinutes).padStart(2, '0'), down: -15, up: 15, downLabel: t('15 minutes less'), upLabel: t('15 minutes more') },
+                  ].map((field) => (
+                    <div key={field.label} className="rounded-2xl border border-[var(--border)] p-3">
+                      <p className="text-[13px] font-bold text-[var(--ink-soft)] mb-2">{field.label}</p>
+                      <div className="flex items-center justify-between">
+                        <button onClick={() => stepDuration(field.down)} aria-label={field.downLabel} className="w-11 h-11 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center active:scale-95">
+                          <Minus size={20} strokeWidth={2.6} />
+                        </button>
+                        <span className="text-[28px] font-extrabold tabular text-[var(--ink)]" aria-live="polite">{field.value}</span>
+                        <button onClick={() => stepDuration(field.up)} aria-label={field.upLabel} className="w-11 h-11 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center active:scale-95">
+                          <Plus size={20} strokeWidth={2.6} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {errors.hours && <p className="mt-2 text-[13px] text-[var(--negative)]">{errors.hours}</p>}
+              </div>
+            ) : (
+              <div className="mb-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input label={t("Start Time")} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} error={errors.hours} />
+                  <Input label={t("End Time")} type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} error={errors.hours} />
+                </div>
+                <p className="text-[13px] font-medium text-[var(--ink-soft)] mt-2 text-center">
+                  {t("Auto-calculated:")} <span className="font-semibold text-[var(--ink)] tabular">{formatHoursMinutes(numHours + numMinutes / 60)}</span>
+                </p>
+                <p className="text-[12px] text-[var(--ink-faint)] mt-1 text-center">{t('An end time earlier than the start time is treated as the next day. The shift stays on this date.')}</p>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
               <Input label={t("Hourly Rate")} type="number" inputMode="numeric" min={0} suffix={currencySymbol} value={hourlyRate} onChange={(e) => setHourlyRate(e.target.value)} error={errors.hourlyRate} />
@@ -268,19 +385,19 @@ export function WorkRecordModal({
 
             <Input label={t("Note (optional)")} type="text" placeholder={t("e.g. Morning shift")} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} className="mb-4" />
 
-            <div className="bg-[var(--paper)] border border-[var(--border)] rounded-xl px-4 py-3 mb-5 space-y-2">
+            <div className="bg-[var(--paper)] rounded-2xl px-4 py-3.5 mb-5 space-y-2">
               <div className="flex justify-between text-[14px]">
-                <span className="text-[var(--ink-soft)]">{t("Gross Salary")}</span>
-                <span className="tabular font-medium text-[var(--ink)]">{formatCurrency(calc.grossSalary)}</span>
+                <span className="text-[var(--ink-soft)] font-semibold">{t("Gross Salary")} · {formatHoursMinutes(numHours + numMinutes / 60)}</span>
+                <span className="tabular font-bold text-[var(--ink)]">{formatCurrency(calc.grossSalary)}</span>
               </div>
               <div className="flex justify-between text-[14px]">
-                <span className="text-[var(--ink-soft)]">Tax ({numTax || 0}%)</span>
-                <span className="tabular font-medium text-[var(--negative)]">{formatSignedCurrency(-calc.taxAmount)}</span>
+                <span className="text-[var(--ink-soft)] font-semibold">{t('Tax')} ({numTax || 0}%)</span>
+                <span className="tabular font-bold text-[var(--negative)]">{formatSignedCurrency(-calc.taxAmount)}</span>
               </div>
-              <div className="ledger-rule h-px w-full my-1" />
-              <div className="flex justify-between text-[15px]">
-                <span className="font-semibold text-[var(--ink)]">{t("Net Salary")}</span>
-                <span className="tabular font-bold text-[var(--work-strong)]">{formatCurrency(calc.netSalary)}</span>
+              <div className="h-px w-full bg-[var(--border)] my-1" />
+              <div className="flex justify-between items-baseline">
+                <span className="text-[15px] font-bold text-[var(--ink)]">{t('You earn')}</span>
+                <span className="tabular text-[24px] font-extrabold tracking-tight text-[var(--accent-ink)]">{formatCurrency(calc.netSalary)}</span>
               </div>
             </div>
 

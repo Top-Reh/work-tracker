@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { formatCurrency as formatAmount, formatNumber as formatAmountNumber, formatSignedCurrency as formatSignedAmount } from '@/utils/currencyUtils';
+import { formatCompactCurrency as formatCompactAmount, formatCurrency as formatAmount, formatNumber as formatAmountNumber, formatSignedCurrency as formatSignedAmount } from '@/utils/currencyUtils';
 
 export const CURRENCIES = {
   USD: { country: 'United States', locale: 'en-US', currency: 'USD' },
@@ -35,6 +35,7 @@ export function CurrencyProvider({ children }) {
     setCurrency,
     currencyInfo: CURRENCIES[currency] ?? CURRENCIES.KRW,
     formatCurrency: (amount) => formatAmount(amount, currency),
+    formatCompactCurrency: (amount) => formatCompactAmount(amount, currency),
     formatSignedCurrency: (amount) => formatSignedAmount(amount, currency),
     formatNumber: (amount) => formatAmountNumber(amount, currency),
     currencySymbol: new Intl.NumberFormat(CURRENCIES[currency]?.locale ?? 'ko-KR', {

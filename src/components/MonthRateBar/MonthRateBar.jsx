@@ -43,7 +43,7 @@ export function MonthRateBar({ monthLabel, hourlyRate, taxRate, recordCount, sav
 
   if (!editing) {
     return (
-      <div className="mx-4 mb-3 flex items-center justify-between rounded-xl bg-[var(--paper-raised)] border border-[var(--border)] px-4 py-2.5">
+      <div className="mx-4 sm:mx-5 flex items-center justify-between rounded-2xl bg-[var(--paper-raised)] border border-[var(--border)] px-4 py-2.5">
         <div className="min-w-0">
           <p className="text-[11px] text-[var(--ink-faint)] uppercase tracking-wide">{monthLabel} rate</p>
           <p className="text-[13px] font-semibold text-[var(--ink)] tabular truncate">
@@ -62,7 +62,7 @@ export function MonthRateBar({ monthLabel, hourlyRate, taxRate, recordCount, sav
   }
 
   return (
-    <div className="mx-4 mb-3 rounded-xl bg-[var(--paper-raised)] border border-[var(--selected)] px-4 py-3">
+    <div className="mx-4 sm:mx-5 rounded-2xl bg-[var(--paper-raised)] border border-[var(--selected)] px-4 py-3">
       <p className="text-[12px] font-medium text-[var(--ink)] mb-2">Set rate for {monthLabel} only</p>
       <div className="grid grid-cols-2 gap-2 mb-2">
         <Input label="Hourly Rate" type="number" inputMode="numeric" min={0} suffix={currencySymbol} value={draftRate} onChange={(e) => setDraftRate(e.target.value)} />

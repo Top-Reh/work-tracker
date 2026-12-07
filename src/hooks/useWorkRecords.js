@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { subscribeToMonthRecords, subscribeToYearRecords } from '@/services/workRecords';
+import { subscribeToMonthRecords, subscribeToRecentRecords, subscribeToYearRecords } from '@/services/workRecords';
 import { calculateMonthlySummary } from '@/utils/salaryCalculations';
 
 export function useMonthRecords(uid, year, month) {
@@ -57,4 +57,16 @@ export function useYearRecords(uid, year) {
   }, [uid, year]);
 
   return { records, loading, error };
+}
+
+/** The newest day-records (default: the last 60), for the streak and quick logging. */
+export function useRecentRecords(uid, count = 60) {
+  const [records, setRecords] = useState([]);
+
+  useEffect(() => {
+    if (!uid) return;
+    return subscribeToRecentRecords(uid, count, setRecords, () => setRecords([]));
+  }, [uid, count]);
+
+  return records;
 }
