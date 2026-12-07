@@ -56,7 +56,7 @@ export function Settings() {
     if (!user) return;
     setSavingReminder(true);
     try {
-      await enableWorkReminder(user.uid, reminderTime);
+      await enableWorkReminder(user.uid, reminderTime, language);
       setReminderEnabled(true);
       showToast(t('Daily reminder saved.'), 'success');
     } catch (err) {

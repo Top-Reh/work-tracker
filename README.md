@@ -91,11 +91,20 @@ Daily reminders use Firebase Cloud Messaging web push and a scheduled Cloud Func
 1. In Firebase Console, open **Project settings → Cloud Messaging → Web Push certificates** and generate a key pair. Put the **key pair's public key** in `VITE_FIREBASE_VAPID_KEY`, then rebuild and deploy the website.
 2. In Google Cloud Console, verify that the **FCM Registration API** is enabled for this project (new Firebase projects usually have it enabled).
 3. Make sure the project has the **Blaze** billing plan enabled. Cloud Scheduler, which runs the reminder function every five minutes, requires billing to be enabled.
-4. Deploy the Firestore rules and scheduled function with `firebase deploy --only firestore:rules,functions`.
+4. Deploy the Firestore rules, indexes, and functions with `firebase deploy --only firestore,functions`.
 5. In the app's Settings, choose a reminder time and enable **Daily work reminder**. Allow browser notifications when prompted. Times are evaluated in the device's current time zone, in five-minute increments, and reminders are skipped when a work record already exists for that date.
 6. On iPhone or iPad, add the site to the Home Screen and open the installed app before enabling reminders. iOS web push requires an installed web app on supported iOS versions.
 
-The notification opens the tracker. Turning the reminder off stops scheduled sends; the browser permission can also be revoked in device settings.
+What the reminder does:
+
+- The message rotates daily and is written in the user's app language (English or Burmese), with their first name and their current logging streak.
+- **Android / desktop Chrome** show two buttons: **✅ Same as last** saves today with the same hours as the last entry, without opening the app (the `quickLogWork` function does the saving), and **✏️ Enter hours** opens today's add-time screen.
+- **iPhone** doesn't support notification buttons; tapping the notification opens today's add-time screen.
+- No reminder is sent on days that already have a work record.
+
+Turning the reminder off stops scheduled sends; the browser permission can also be revoked in device settings.
+
+Cost: scheduled functions need the Blaze plan, but at this app's scale usage normally stays inside Blaze's free allowance. Each 5-minute run only reads the reminders that are due (via `nextSendAt`), not every user's settings. Set a budget alert in Google Cloud Billing anyway.
 
 ## 4. Firestore Security Rules
 
@@ -118,17 +127,31 @@ firebase deploy --only firestore:rules
 users/{uid}
   name, email, phone?, hourlyRate, taxRate, createdAt, updatedAt
 
-users/{uid}/workRecords/{date}   # document id is the "YYYY-MM-DD" date itself
-  date, hours, minutes, totalHours,
-  hourlyRate, grossSalary,
-  taxRate, taxAmount, netSalary,
-  note, startTime?, endTime?, createdAt, updatedAt
+users/{uid}/workRecords/{date}   # one document per day; id is the "YYYY-MM-DD" date itself
+  date,
+  entries: [                     # one item per time entry logged that day
+    { id, hours, minutes, totalHours,
+      hourlyRate, grossSalary, taxRate, taxAmount, netSalary,
+      note, startTime?, endTime? }
+  ],
+  totalHours, grossSalary, taxAmount, netSalary,   # day totals = sum of entries
+  createdAt, updatedAt
 
 users/{uid}/monthSettings/{YYYY-MM}   # optional per-month rate override
   hourlyRate, taxRate, updatedAt
+
+users/{uid}/reminderSettings/daily    # daily push reminder
+  enabled, time ("HH:MM"), timeZone (IANA), language ("en" | "my"),
+  nextSendAt (next UTC instant it is due), lastSentLocalDate, updatedAt
+
+users/{uid}/pushTokens/{fid}          # one per device that enabled reminders
+  fid, updatedAt
+
+quickLogTokens/{token}                # server-only; single-use "Same as last" grants
+  uid, date, language, hours, minutes, startTime, endTime, expiresAt
 ```
 
-`startTime`/`endTime` are only set when the record was created using the "Start & end time" entry mode; they're `null` for records entered as plain hours/minutes.
+`startTime`/`endTime` are only set when the entry was created using the "Start & end time" entry mode; they're `null` for entries entered as plain hours/minutes.
 
 A `monthSettings` document only exists for months where the user has explicitly changed the rate via the rate bar at the top of the calendar. When present, it overrides the user's global default for that month only — both for new records and (after confirmation) for records already logged that month.
 
@@ -141,6 +164,14 @@ npm run dev
 ```
 
 Open the printed local URL (typically `http://localhost:5173`), register an account, set your hourly rate and tax rate, and start logging hours.
+
+## Tests
+
+```bash
+npm test
+```
+
+Covers the salary math, the reminder time-zone math, the notification text, and checks that `functions/shared/salaryCalculations.js` (the copy Cloud Functions use) matches `src/utils/salaryCalculations.js`. After changing the salary math, run `npm run sync:functions`. Deploying functions also runs it automatically.
 
 ## 7. Build for Production
 
@@ -178,4 +209,3 @@ The architecture leaves room for (not implemented yet, deliberately kept out of 
 - Overtime rates, multiple jobs/rates, break time, shift start/end times
 - Monthly salary goals, CSV/Excel export, PDF reports, charts
 - Korean/English language toggle (labels are already centralized rather than hardcoded inline)
-- Notifications, PWA installability

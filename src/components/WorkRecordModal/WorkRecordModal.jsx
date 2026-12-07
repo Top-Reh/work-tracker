@@ -35,7 +35,7 @@ export function WorkRecordModal({
   const dialogRef = useRef(null);
   const returnFocusRef = useRef(null);
 
-  // Decide the starting view only when the modal opens for a (possibly new) date ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â
+  // Decide the starting view only when the modal opens for a (possibly new) date,
   // deliberately NOT reactive to `entries` itself, so a successful save doesn't
   // yank the view around once Firestore's real-time update comes back.
   useEffect(() => {

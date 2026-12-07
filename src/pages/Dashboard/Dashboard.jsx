@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Header } from '@/components/Header/Header';
 import { MonthRateBar } from '@/components/MonthRateBar/MonthRateBar';
 import { SalarySummary } from '@/components/SalarySummary/SalarySummary';
@@ -29,6 +30,20 @@ export function Dashboard() {
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [applyingRate, setApplyingRate] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // A reminder notification links to "#/?add=YYYY-MM-DD": jump to that month and open
+  // the add-time screen for that day, then drop the parameter so a refresh doesn't reopen it.
+  const addDate = searchParams.get('add');
+  useEffect(() => {
+    if (!addDate || !/^d{4}-d{2}-d{2}$/.test(addDate)) return;
+    const [addYear, addMonth] = addDate.split('-').map(Number);
+    setYear(addYear);
+    setMonth(addMonth - 1);
+    setSelectedDate(addDate);
+    setModalOpen(true);
+    setSearchParams({}, { replace: true });
+  }, [addDate, setSearchParams]);
 
   const { records, summary, loading } = useMonthRecords(user?.uid, year, month);
   const { monthSettings } = useMonthSettings(user?.uid, year, month);
@@ -72,7 +87,7 @@ export function Dashboard() {
       const entry = buildEntry(entryId ?? generateId(), data);
       const newEntries = entryId ? currentEntries.map((e) => (e.id === entryId ? entry : e)) : [...currentEntries, entry];
 
-      await saveDayEntries(user.uid, selectedDate, newEntries);
+      await saveDayEntries(user.uid, selectedDate, newEntries, { isNew: !existingRecord });
       showToast(entryId ? 'Time updated.' : 'Time added.', 'success');
       return true;
     } catch (err) {

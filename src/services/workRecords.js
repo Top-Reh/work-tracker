@@ -84,8 +84,9 @@ export function buildEntry(id, input) {
 /**
  * Writes a day's full list of time entries, along with the day's aggregate totals
  * (the sum of every entry — this is what the calendar stamp and monthly summary read).
+ * Pass `isNew` when the day has no record yet, so createdAt is set once and kept on later edits.
  */
-export async function saveDayEntries(uid, date, entries) {
+export async function saveDayEntries(uid, date, entries, { isNew = false } = {}) {
   try {
     const totals = calculateMonthlySummary(entries); // sums totalHours/grossSalary/taxAmount/netSalary across entries
     const ref = doc(db, 'users', uid, 'workRecords', recordDocId(date));
@@ -99,7 +100,7 @@ export async function saveDayEntries(uid, date, entries) {
         taxAmount: totals.taxAmount,
         netSalary: totals.netSalary,
         updatedAt: serverTimestamp(),
-        createdAt: serverTimestamp(),
+        ...(isNew ? { createdAt: serverTimestamp() } : {}),
       },
       { merge: true }
     );

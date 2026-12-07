@@ -52,7 +52,10 @@ service cloud.firestore {
           && request.resource.data.time is string
           && request.resource.data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
           && request.resource.data.timeZone is string
-          && request.resource.data.keys().hasOnly(['enabled', 'time', 'timeZone', 'updatedAt', 'lastSentLocalDate']);
+          && request.resource.data.keys().hasOnly(['enabled', 'time', 'timeZone', 'updatedAt', 'lastSentLocalDate', 'nextSendAt', 'language'])
+          // nextSendAt: the next UTC instant the reminder is due; the scheduled function queries on it.
+          && (!('nextSendAt' in request.resource.data) || request.resource.data.nextSendAt is timestamp)
+          && (!('language' in request.resource.data) || request.resource.data.language in ['en', 'my']);
         allow delete: if request.auth != null && request.auth.uid == uid;
       }
 
